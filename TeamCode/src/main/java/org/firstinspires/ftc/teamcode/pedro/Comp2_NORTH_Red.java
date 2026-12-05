@@ -27,14 +27,14 @@ public class Comp2_NORTH_Red extends LinearOpMode {
 
     private Follower follower;
 
-    // --- Hardware Component Declarations ---
+    // Hardware components
     private DcMotorEx intake, intake2, outtake, outtake2, turret;
     private ServoImplEx armLeft, armRight, stopper;
     private Servo rgbLight, rgbLight2;
     private HiveTarget hive;
     private AimController aim;
 
-    // --- Constants ---
+    // Constants
     static final int SERVO_PWM_MIN_US = 500;
     static final int SERVO_PWM_MAX_US = 2500;
     static final double ARM_LEFT_DOWN  = 0.240;
@@ -50,48 +50,14 @@ public class Comp2_NORTH_Red extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose shootPose = poseFactory.of(62.2142, 140.5145, 270);
-    private final Pose shoot_2 = poseFactory.of(61.2065, 132.5727, 180);
-    private final Pose intakeFlowerPose = poseFactory.of(47.8685, 132.4583, 91.9243);
-    private final Pose intakeFlowerControl1 = poseFactory.of(49.0259, 98.0089, 0);
-    private final Pose sHOOTStart = poseFactory.of(47.8685, 132.4583, 0);
-    private final Pose sHOOTPose = poseFactory.of(43.4318, 116.5485, 270);
-    private final Pose iNTAKEFlowerPose = poseFactory.of(11.3675, 45.2532, -6.8737);
-    private final Pose iNTAKEFlowerControl1 = poseFactory.of(18.6848, 85.0743, 0);
-    private final Pose iNTAKEFlowerControl2 = poseFactory.of(41.531, 41.6171, 0);
-    private final Pose shootFlowerStart = poseFactory.of(11.3675, 45.2532, 0);
-    private final Pose shootFlowerPose = poseFactory.of(61.3078, 9.7165, -180);
-    private final Pose parkPose = poseFactory.of(7.7554, 94.7328, -97.3011);
-    private final Pose parkControl1 = poseFactory.of(5.2525, 75.1972, 0);
+    private final Pose shoot = poseFactory.of(61.3745, 133.2926, 270);
+    private final Pose sHOOT = poseFactory.of(61.9066, 115.3729, 270);
+    private final Pose park = poseFactory.of(3.0298, 115.7906, 179.5935);
 
-    // Autonomous routine incorporating turret aiming and mechanism execution
+    // Autonomous routine using the specified paths and integrated mechanism actions
     public Command autoRoutine() {
         return sequential(
-                follow(follower, shootPath()),
-                instant(this::aimTurretToTarget),
-                waitMs(800),
-                instant(() -> shootOuttake(1.0)),
-                waitMs(500),
-                instant(this::openStopper),
-                waitMs(500),
-                instant(this::stopMechanisms),
-                follow(follower, intakeFlowerPath()),
-                instant(() -> runIntake(1.0)),
-                waitMs(500),
                 follow(follower, sHOOTPath()),
-                instant(this::stopIntake),
-                instant(this::aimTurretToTarget),
-                waitMs(800),
-                instant(() -> shootOuttake(1.0)),
-                waitMs(500),
-                instant(this::openStopper),
-                waitMs(500),
-                instant(this::stopMechanisms),
-                follow(follower, iNTAKEFlowerPath()),
-                instant(() -> runIntake(1.0)),
-                waitMs(500),
-                follow(follower, shootFlowerPath()),
-                instant(this::stopIntake),
                 instant(this::aimTurretToTarget),
                 waitMs(800),
                 instant(() -> shootOuttake(1.0)),
@@ -149,7 +115,7 @@ public class Comp2_NORTH_Red extends LinearOpMode {
         aim = new AimController(hardwareMap);
         // ------------------------
 
-        follower.setPose(shootPose);
+        follower.setPose(shoot);
         follower.update();
 
         aim.resetHeading();
@@ -234,27 +200,11 @@ public class Comp2_NORTH_Red extends LinearOpMode {
     }
     // --------------------------------
 
-    public Path shootPath() {
-        return Paths.line(shootPose, shoot_2).linear(shootPose, shoot_2);
-    }
-
-    public Path intakeFlowerPath() {
-        return Paths.curve(shoot_2, intakeFlowerControl1, intakeFlowerPose).tangent();
-    }
-
     public Path sHOOTPath() {
-        return Paths.line(sHOOTStart, sHOOTPose).linear(sHOOTStart, sHOOTPose);
-    }
-
-    public Path iNTAKEFlowerPath() {
-        return Paths.curve(sHOOTPose, iNTAKEFlowerControl1, iNTAKEFlowerControl2, iNTAKEFlowerPose).reverseTangent();
-    }
-
-    public Path shootFlowerPath() {
-        return Paths.line(shootFlowerStart, shootFlowerPose).linear(shootFlowerStart, shootFlowerPose);
+        return Paths.line(shoot, sHOOT).linear(shoot, sHOOT);
     }
 
     public Path parkPath() {
-        return Paths.curve(shootFlowerPose, parkControl1, parkPose).reverseTangent();
+        return Paths.line(sHOOT, park).tangent();
     }
 }

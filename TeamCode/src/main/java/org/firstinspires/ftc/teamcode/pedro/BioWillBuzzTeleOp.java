@@ -1,11 +1,13 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
-import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.drivetrain.DrivePowers;
+import com.pedropathing.math.Pose;
+import com.pedropathing.revhub.drivetrains.Mecanum;
+import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.lynx.LynxModule;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PwmControl;
@@ -14,7 +16,24 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
 
 import java.util.Locale;
 
-@TeleOp(name = "BioWillBuzzTeleOp", group = "Drive")
+/*
+ * BioBuzz TeleOp (V5).
+ *
+ * CONTROLS (gamepad 1)
+ *   Left stick        : drive / strafe        Right stick L/R : turn
+ *   HOLD Cross        : chassis auto-aim (turns the ROBOT to the HIVE)
+ *   HOLD Square       : intake IN 100%        HOLD Circle     : intake OUT 100%
+ *   R1                : flywheel ON           D-pad DOWN      : flywheel OFF
+ *   R2 (right trigger): Flower ramp DOWN      L2 (left trigger): Flower ramp UP
+ *   D-pad UP          : stopper OPEN / CLOSED (lights GREEN when open, RED when closed)
+ *
+ * TURRET: no button. From START it locks onto the RED HIVE by itself (Limelight + Pinpoint, see
+ * ZackV5TurretAim), never past 90 deg either side, and goes back to CENTER when the HIVE is past 90.
+ *
+ * !! BEFORE INIT: turret at CENTER (outtake facing the flower intake ramp) and the robot STILL.
+ * !! The turret encoder (0 deg) and the Pinpoint both zero at INIT.
+ */
+@TeleOp(name = "BioBuzz TeleOp", group = "Drive")
 public class BioWillBuzzTeleOp extends OpMode {
 
     // ======================= HARDWARE NAMES =======================
@@ -49,13 +68,14 @@ public class BioWillBuzzTeleOp extends OpMode {
     static final double STOPPER_CLOSED = 0.630;
     static final double STOPPER_OPEN   = 0.370;
 
-    static final double AIM_OFFSET_DEG = 0.0;
+    static final double AIM_OFFSET_DEG = 0.0;     // chassis aim (Cross): + if shots land LEFT, - if RIGHT
 
     static final double RGB_RED   = 0.309;
     static final double RGB_GREEN = 0.489;
 
-    // Turret limits & proportional tracking gain
-    static final double TURRET_P_GAIN = 0.015;
+    // ======================= TURRET =======================
+    // Ticks per degree (6.306) and the +/-90 deg limit live in ZackV5Robot; the aim gains in ZackV5TurretAim.
+    static final ZackV5HiveTarget.Alliance TURRET_HIVE = ZackV5HiveTarget.Alliance.RED;   // RED for now
     // ========================================================
 
     private Mecanum drivetrain;
@@ -71,9 +91,14 @@ public class BioWillBuzzTeleOp extends OpMode {
     private Servo rgbLight;
     private Servo rgbLight2;
 
-    private HiveTarget hive;
+    private HiveTarget hive;          // chassis aim (Cross), V2 style
     private AimController aim;
     private Battery battery;
+
+    // Turret auto-aim (always on)
+    private ZackV5HiveTarget turretHive;
+    private ZackV5TurretAim turretAim;
+    private PinpointLocalizer pinpoint;
 
     private double armTargetTravel = 1.0; // Starts UP (1.0)
     private boolean wasStopperOpen = false;
@@ -111,7 +136,7 @@ public class BioWillBuzzTeleOp extends OpMode {
         turret = hardwareMap.get(DcMotorEx.class, TURRET_NAME);
         turret.setDirection(TURRET_DIR);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);   // 0 deg = CENTER: turret must be at CENTER now
         turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         // Servos
@@ -131,9 +156,16 @@ public class BioWillBuzzTeleOp extends OpMode {
 
         telemetry.setMsTransmissionInterval(50);
 
-        // Initialize Limelight Vision & Aim Controller
+        // Initialize Limelight Vision & Aim Controller (chassis aim, Cross)
         hive = new HiveTarget(hardwareMap, LIMELIGHT_NAME);
         aim = new AimController(hardwareMap);
+
+        // Turret auto-aim: Pinpoint (robot must be STILL now) + Limelight, RED HIVE
+        pinpoint = ZackV5Constants.createLocalizer(hardwareMap);
+        pinpoint.setPose(Pose.zero());
+        turretHive = new ZackV5HiveTarget(hardwareMap, LIMELIGHT_NAME);
+        turretHive.setAlliance(TURRET_HIVE);
+        turretAim = new ZackV5TurretAim();
     }
 
     @Override
@@ -142,6 +174,7 @@ public class BioWillBuzzTeleOp extends OpMode {
         aim.update();
         battery.update();
 
+        telemetry.addLine("Turret at CENTER and robot STILL? (both zero at INIT)");
         telemetry.addData("Limelight sees", hive.seenThisFrame()
                 ? hive.clusterName() + (hive.distanceIn() > 0 ? String.format(Locale.US, " at %.0f in", hive.distanceIn()) : " (no distance)")
                 : "nothing");
@@ -166,32 +199,34 @@ public class BioWillBuzzTeleOp extends OpMode {
         aim.update();
         battery.update();
         hive.update();
+        pinpoint.update();
+        turretHive.update();
 
         double forward = -gamepad1.left_stick_y;
         double strafe  = -gamepad1.left_stick_x;
         double turn    = -gamepad1.right_stick_x;
 
-        // ---- Auto-aim Turret & Drivetrain (hold Cross) ----
+        // ---- Chassis auto-aim (hold Cross) ----
         if (gamepad1.cross) {
             if (hive.seenThisFrame()) {
-                double errorDeg = hive.aimErrorDeg() + AIM_OFFSET_DEG;
-                aim.cameraUpdate(errorDeg, hive.frameAgeMs());
-
-                // Drive turret based on Limelight error using proportional gain
-                double turretPower = errorDeg * TURRET_P_GAIN;
-                turret.setPower(turretPower);
-            } else {
-                turret.setPower(0.0);
+                aim.cameraUpdate(hive.aimErrorDeg() + AIM_OFFSET_DEG, hive.frameAgeMs());
             }
             if (aim.hasAim()) {
                 turn = aim.turnPower(battery);
             }
         } else {
             aim.clearTarget();
-            turret.setPower(0.0);
         }
 
         drivetrain.drive(new DrivePowers(forward, strafe, turn), true);
+
+        // ---- Turret auto-aim (always on): RED HIVE, never past +/-90, CENTER when the HIVE is past 90 ----
+        double turretDeg   = turret.getCurrentPosition() / ZackV5Robot.TURRET_TICKS_PER_DEG;
+        double turretRate  = turret.getVelocity() / ZackV5Robot.TURRET_TICKS_PER_DEG;
+        double turretPower = turretAim.update(pinpoint.pose(), turretDeg, turretRate, turretHive, battery.scale());
+        if (turretDeg >= ZackV5Robot.TURRET_LIMIT_DEG && turretPower > 0) turretPower = 0;    // never past 90 LEFT
+        if (turretDeg <= -ZackV5Robot.TURRET_LIMIT_DEG && turretPower < 0) turretPower = 0;   // never past 90 RIGHT
+        turret.setPower(turretPower);
 
         // ---- Intake controls (Square in, Circle out) ----
         if (gamepad1.square) {
@@ -243,6 +278,7 @@ public class BioWillBuzzTeleOp extends OpMode {
 
         // ---- Telemetry Display ----
         telemetry.addData("Outtake", isOuttakeOn ? "RUNNING (D-pad Down to stop)" : "OFF (R1 to start)");
+        telemetry.addData("Turret", String.format(Locale.US, "%s | %+.0f deg", turretAim.state(), turretDeg));
         telemetry.addData("Target", hive.hasTarget()
                 ? String.format(Locale.US, "%s | %d tags | %.0f in", hive.clusterName(), hive.tagsSeen(), hive.distanceIn())
                 : "NO UPWARD CELL in view");
