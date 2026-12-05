@@ -71,7 +71,15 @@ public class ZackV5Robot {
     public static final DcMotorSimple.Direction INTAKE2_DIR  = DcMotorSimple.Direction.REVERSE;  // Dec 4 - was backwards; turns the rod the SAME way as intake
     public static final DcMotorSimple.Direction OUTTAKE_DIR  = DcMotorSimple.Direction.REVERSE;  // Dec 4 ZackIntakeOuttakeTest
     public static final DcMotorSimple.Direction OUTTAKE2_DIR = DcMotorSimple.Direction.FORWARD;  // TO CONFIRM (only if outtake2 is fitted)
-    public static final DcMotorSimple.Direction TURRET_DIR   = DcMotorSimple.Direction.FORWARD;  // TO CONFIRM (by hand, never powered yet)
+    public static final DcMotorSimple.Direction TURRET_DIR   = DcMotorSimple.Direction.FORWARD;  // Dec 5 ZackV5TurretFinder: LEFT = encoder UP
+
+    // ======================= TURRET =======================
+    // Measured Dec 5 with ZackV5TurretFinder: 90 LEFT = +602 ticks, 90 RIGHT = -533 ticks -> 1135 ticks per 180 deg.
+    // 0 deg = CENTER = outtake looking forward, toward the flower intake ramp. + = LEFT (same way as Pedro's heading).
+    // NO HARD STOP: the encoder is zeroed at INIT, so the turret MUST be at CENTER when INIT is pressed,
+    // or every limit below is shifted by the same amount.
+    public static final double TURRET_TICKS_PER_DEG = 6.306;
+    public static final double TURRET_LIMIT_DEG     = 90.0;   // never further than this either side
 
     // ======================= SERVOS =======================
     // Same 500-2500 microsecond range the V2 flower arm (also Axon) used.
@@ -228,6 +236,23 @@ public class ZackV5Robot {
         stopper.setPosition(STOPPER_OPEN);
     }
 
+    /** Turret angle in degrees from CENTER, + = LEFT. 0 if the turret is missing. */
+    public double turretDeg() {
+        return turret == null ? 0 : turret.getCurrentPosition() / TURRET_TICKS_PER_DEG;
+    }
+
+    /**
+     * Turret power, + = turn LEFT. Refuses to push further out once the turret is at +/-TURRET_LIMIT_DEG
+     * (it can still come back in). Every turret move goes through here.
+     */
+    public void setTurretPower(double powerLeft) {
+        if (turret == null) return;
+        double deg = turretDeg();
+        if (deg >= TURRET_LIMIT_DEG && powerLeft > 0) powerLeft = 0;
+        if (deg <= -TURRET_LIMIT_DEG && powerLeft < 0) powerLeft = 0;
+        turret.setPower(Math.max(-1, Math.min(1, powerLeft)));
+    }
+
     /** Power 0 to every motor. */
     public void stopAll() {
         for (DcMotorEx m : allMotors) m.setPower(0);
@@ -242,6 +267,7 @@ public class ZackV5Robot {
         t.addData("Outtake enc | A", "%s   %s", motorText("out", outtake),
                 outtake2 == null ? "out2 not fitted" : motorText("out2", outtake2));
         t.addData("Turret enc | A", motorText("tur", turret));
+        if (turret != null) t.addData("Turret angle", "%+.1f deg (+ = LEFT, limit +/-%.0f)", turretDeg(), TURRET_LIMIT_DEG);
         t.addData("Servos", "armL %s | armR %s | stopper %s", servoText(armLeft), servoText(armRight), servoText(stopper));
         t.addData("Lights", "rgbLight %s | rgblight2 %s", servoText(rgbLight), servoText(rgbLight2));
         if (localizer != null) {
