@@ -193,6 +193,7 @@ public class AxonTeleOp extends OpMode {
         hive = new HiveTarget(hardwareMap, LIMELIGHT_NAME);
         //hivetip = newHiveTip(hardwareMap,); //
         if (lockedAlliance() != null) hive.setAlliance(lockedAlliance());
+        hive.setTrustLoneCluster(true);   // TeleOp: aim at whichever cluster of the HIVE is in view (see HiveTarget.java)
         aim = new AimController(hardwareMap);
     }
 
@@ -213,6 +214,7 @@ public class AxonTeleOp extends OpMode {
         telemetry.addData("Cells", hive.cells());
         telemetry.addData("Limelight", hive.debug());
         telemetry.addData("Camera", hive.status());
+        telemetry.addData("Code version", "Nov 14: X aims at any tags of the HIVE that are in view");
         telemetry.addData("Gyro", aim.imuOk()
                 ? String.format("Heading %.0f deg  (turn robot LEFT by hand -> should go UP)", aim.heading())
                 : !USE_GYRO ? "OFF (USE_GYRO = false) - aim uses the camera only"
@@ -329,7 +331,7 @@ public class AxonTeleOp extends OpMode {
                 flywheel.biggestDipRpm(), flywheel.recoveries());
         telemetry.addData("Ball speeds", flywheel.ballLog());
         telemetry.addData("Intake", feedText);
-        telemetry.addData("Code version", "Nov 13: flower arm 0.690 / 0.120");
+        telemetry.addData("Code version", "Nov 14: X aims at any tags of the HIVE that are in view");
         if (!aim.imuOk()) telemetry.addData("Gyro", USE_GYRO ? "NOT WORKING - aim is camera-only" : "off - aim is camera-only");
         telemetry.addData("Flower arm", armTarget == ARM_UP ? "UP" : "DOWN");
         telemetry.addData("Stopper", stopper.status() + "   (D-pad UP)");

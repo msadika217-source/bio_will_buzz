@@ -28,7 +28,12 @@ import java.util.List;
  *
  * HOW IT PICKS: for each HIVE it can see, it works out how high each cluster is.
  *   Both clusters visible -> the HIGHER one is the upward CELL.
- *   Only one visible      -> it counts as the upward CELL only if it is above UP_CELL_MIN_HEIGHT_IN.
+ *   Only one visible      -> AUTO:   it counts only if it is above UP_CELL_MIN_HEIGHT_IN.
+ *                            TELEOP: it is used whatever its height (setTrustLoneCluster(true)).
+ *     Why TeleOp is different: close to the HIVE the raised CELL's tags are above the top of the
+ *     camera's picture, so the only tags it can see are the lowered CELL's at the far end. Both CELLS
+ *     are on the same beam, so turning to either one points the robot at the HIVE.
+ *   It NEVER uses the other alliance's tags once setAlliance(RED or BLUE) has been called.
  * Height uses CAMERA_PITCH_DEG and CAMERA_HEIGHT_IN from zack code SETTINGS - measure them.
  *
  * Every loop call update(). Then read:
@@ -55,6 +60,7 @@ public class HiveTarget {
 
     private final Limelight3A limelight;
     private Alliance alliance = Alliance.ANY;
+    private boolean trustLoneCluster = false;    // TeleOp turns this on (see the top of this file)
 
     private boolean seenThisFrame = false;
     private double aimErrorDeg = 0;
@@ -73,6 +79,7 @@ public class HiveTarget {
         double aimDeg;
         double distIn = -1;        // -1 = no 3D pose
         double heightIn = Double.NaN;  // above the floor; NaN = unknown
+        double tyDeg = 0;              // how far UP it is in the picture (degrees)
     }
 
     public HiveTarget(HardwareMap hardwareMap, String name) {
@@ -84,6 +91,9 @@ public class HiveTarget {
 
     public void setAlliance(Alliance a) { alliance = a; }
     public Alliance getAlliance() { return alliance; }
+
+    /** true = if only ONE of our HIVE's clusters is in view, aim at it whatever its height (TeleOp). */
+    public void setTrustLoneCluster(boolean on) { trustLoneCluster = on; }
 
     public void stop() { limelight.stop(); }
 
@@ -132,23 +142,29 @@ public class HiveTarget {
         Cluster a = cluster(hive[0], all);
         Cluster b = cluster(hive[1], all);
         Cluster up;
+        boolean loneLow = false;
         if (a != null && b != null) {
             if (!Double.isNaN(a.heightIn) && !Double.isNaN(b.heightIn)) {
                 up = a.heightIn >= b.heightIn ? a : b;   // both visible: the higher one is UP
+            } else if (trustLoneCluster) {
+                up = a.tyDeg >= b.tyDeg ? a : b;          // no 3D: the one higher in the picture
             } else {
                 up = null;                                // can't tell which is up without 3D
             }
         } else {
             Cluster only = (a != null) ? a : b;
             if (only == null) return null;
-            // Only one visible: trust it only if it is clearly at "upward CELL" height.
-            up = (!Double.isNaN(only.heightIn) && only.heightIn >= AxonTeleOp.UP_CELL_MIN_HEIGHT_IN) ? only : null;
+            // Only one visible. AUTO: trust it only if it is clearly at "upward CELL" height.
+            // TELEOP: use it anyway - it is our HIVE, and both CELLS are on the same beam.
+            boolean high = !Double.isNaN(only.heightIn) && only.heightIn >= AxonTeleOp.UP_CELL_MIN_HEIGHT_IN;
+            up = (high || trustLoneCluster) ? only : null;
+            if (up != null && !high) loneLow = true;
         }
         for (Cluster c : new Cluster[]{a, b}) {
             if (c == null) continue;
             text.append(shortName(c.base))
                     .append(Double.isNaN(c.heightIn) ? " h=?" : String.format(" h=%.0fin", c.heightIn))
-                    .append(c == up ? " UP  " : " down  ");
+                    .append(c != up ? " down  " : loneLow ? " AIMING (only one in view)  " : " UP  ");
         }
         return up;
     }
@@ -177,9 +193,10 @@ public class HiveTarget {
         // Camera space: x = right, y = down, z = forward (inches).
         List<double[]> pts = new ArrayList<>();
         List<Double> offs = new ArrayList<>();
-        double txSum = 0;
+        double txSum = 0, tySum = 0;
         for (LLResultTypes.FiducialResult t : tags) {
             txSum += t.getTargetXDegrees();
+            tySum += t.getTargetYDegrees();
             Pose3D pose = t.getTargetPoseCameraSpace();
             if (pose == null) continue;
             Position p = pose.getPosition();
@@ -188,6 +205,7 @@ public class HiveTarget {
             offs.add(TAG_OFFSETS_IN[t.getFiducialId() - base]);
         }
         double txAvg = txSum / tags.size();
+        c.tyDeg = tySum / tags.size();
         if (pts.isEmpty()) {           // no 3D pose: can still aim, distance + height unknown
             c.aimDeg = txAvg;
             return c;
