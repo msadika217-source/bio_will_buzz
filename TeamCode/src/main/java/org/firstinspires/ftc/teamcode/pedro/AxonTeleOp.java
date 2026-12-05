@@ -150,6 +150,7 @@ public class AxonTeleOp extends OpMode {
 
     private Mecanum drivetrain;
     private DcMotorEx intake;
+    private DcMotorEx intake2;
 
     // Intake motor: goBILDA 5203 1620 RPM, 103.8 encoder counts per output shaft turn.
     private static final double INTAKE_COUNTS_PER_REV = 103.8;
@@ -190,6 +191,7 @@ public class AxonTeleOp extends OpMode {
 
         telemetry.setMsTransmissionInterval(50);   // update the screen 20x a second (was 4x)
         hive = new HiveTarget(hardwareMap, LIMELIGHT_NAME);
+        //hivetip = newHiveTip(hardwareMap,); //
         if (lockedAlliance() != null) hive.setAlliance(lockedAlliance());
         aim = new AimController(hardwareMap);
     }
@@ -239,6 +241,8 @@ public class AxonTeleOp extends OpMode {
         // ---- Drive (robot-centric) ----
         // Signs tested on this robot (Nov 13, after the drive motor names were swapped for Pedro):
         // forward = -left_stick_y, strafe = -left_stick_x. (Before Nov 13 both were + .)
+
+        // check driving since it is differnt //
         double forward = -gamepad1.left_stick_y;
         double strafe  = -gamepad1.left_stick_x;
         double turn    = -gamepad1.right_stick_x;
@@ -269,6 +273,7 @@ public class AxonTeleOp extends OpMode {
         drivetrain.drive(new DrivePowers(forward, strafe, turn), true);
 
         // ---- Flywheel: R1 on, D-pad DOWN off, always SHOOT_RPM ----
+        // change since the fly wheel is only one motor //
         if (gamepad1.right_bumper) flywheelOn = true;
         if (gamepad1.dpad_down)    flywheelOn = false;
         flywheel.update(flywheelOn, SHOOT_RPM, battery);
@@ -288,6 +293,7 @@ public class AxonTeleOp extends OpMode {
         wasStopperOpen = stopper.isOpen();
 
         // ---- Intake: Square in, Circle out (100% power, always runs, even with the flywheel on) ----
+        //  add the second intake //
         if (gamepad1.square) {
             intake.setPower(1.0);
             feedText = "Square: in (100% power)";
@@ -300,6 +306,7 @@ public class AxonTeleOp extends OpMode {
         }
 
         // ---- Flower arm: R2 down, L2 up ----
+        // flower mechanism two things to add //
         if (gamepad1.right_trigger > 0.5) armTarget = ARM_DOWN;
         if (gamepad1.left_trigger  > 0.5) armTarget = ARM_UP;
         flowerArm.setPosition(armTarget);
@@ -340,6 +347,7 @@ public class AxonTeleOp extends OpMode {
 
     @Override
     public void stop() {
+        //chnage the flywheel cause there is only one motor //
         flywheel.stop();
         stopper.stop();
         hive.stop();
