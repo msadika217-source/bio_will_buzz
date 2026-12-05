@@ -88,7 +88,10 @@ public class ZackV5Robot {
     public static final double ARM_RIGHT_DOWN = 0.740;
     public static final double ARM_RIGHT_UP   = 0.110;
 
-    // Stopper - TO MEASURE next (ZackV5StopperFinder).
+    // Stopper - measured Dec 5 with ZackV5StopperFinder (new V5 mount; V2's 0.100 / 0.450 do NOT apply).
+    // CLOSED = arm across the transfer path (Pollen stops on it). OPEN = arm fully clear of the path.
+    public static final double STOPPER_CLOSED = 0.630;
+    public static final double STOPPER_OPEN   = 0.370;
     // =====================================================================================================
 
     // Pedro Pathing. null if a drive motor / the Pinpoint is missing from the config (then listed as MISSING).
@@ -209,6 +212,20 @@ public class ZackV5Robot {
     public void rampLimp() {
         if (armLeft != null) armLeft.setPwmDisable();
         if (armRight != null) armRight.setPwmDisable();
+    }
+
+    /** Stopper across the path: Pollen waits here, away from the flywheel. Not moved at init. */
+    public void stopperClose() {
+        if (stopper == null) return;
+        stopper.setPwmEnable();
+        stopper.setPosition(STOPPER_CLOSED);
+    }
+
+    /** Stopper swung clear: Pollen goes to the flywheel. */
+    public void stopperOpen() {
+        if (stopper == null) return;
+        stopper.setPwmEnable();
+        stopper.setPosition(STOPPER_OPEN);
     }
 
     /** Power 0 to every motor. */
