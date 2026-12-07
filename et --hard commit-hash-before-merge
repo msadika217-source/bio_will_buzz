@@ -1,0 +1,255 @@
+[33m57dedb4[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmaster[m[33m, [m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m)[m Merge pull request #1 from msadika217-source/axon-servos
+[33mb94a316[m Zack code: Limelight auto-aim, gyro, flywheel PIDF, battery comp
+[33mf1aa9ae[m Revise README with updated cloning and project tasks
+[33m586780f[m fixed the outtake
+[33mcc468e7[m changed the wheels movement (it was going opposite, and fixed the button of the intake.
+[33m96b2de6[m made a feature so we can test one player only.
+[33m56a01e1[m changed the wheels movement (it was going opposite, and fixed the button of the intake.
+[33mf9a71e1[m changed the button of outtakes so it can actually go back.
+[33m5d5cdf8[m Merge remote-tracking branch 'origin/master'
+[33m7edae8b[m changed the button of outtakes so it can actually go back.
+[33m04a0dff[m Update README with formatting fixes and project notes
+[33md0fcd50[m Merge remote-tracking branch 'origin/master'
+[33me8e2c57[m added:  the start of teleOp  mecanun driving  intake
+[33m5cc8a23[m Revise competition season and add programmer instructions
+[33mc9d88a1[m added:  the start of teleOp  mecanun driving  intake
+[33mbb27610[m[33m ([m[1;33mtag: [m[1;33mv3.0.0[m[33m)[m Pedro Pathing 3.0
+[33m20796c6[m Merge remote-tracking branch 'origin/pedro3'
+[33mf96afa6[m Pedro Pathing 3.0.0
+[33m54cd4c2[m Merge pull request #100
+[33md261cde[m different options for tuners based on what you have tuned
+[33m07122b9[m Fixed the 3 wheel and 2 wheel tuners
+[33m20768b3[m different options for tuners based on what you have tuned
+[33m4c5c5d4[m reset position on pinpoint before offsets
+[33m68f8e7a[m reset position on pinpoint before offsets
+[33md34e75d[m reset position on pinpoint before offsets
+[33m9cca9e4[m telemetry heading during offset tuners
+[33ma47bc20[m Add counterclockwise rotation to offset's instructions
+[33m3375542[m fix title of pinpoint offsets
+[33mbb022e6[m pinpoint custom scalar
+[33mbc2bb7a[m pinpoint custom scalar
+[33m1aa7384[m patch octoquad tuner somehow ig
+[33m6b9e1c2[m patch pinpoint tuner
+[33m38e2a43[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m71578c5[m patch every single tuner
+[33m130eb00[m fix octoquad offsets
+[33m1995eac[m patch OctoquadTuner
+[33ma1a53a3[m fix octoquad config output
+[33m5aa67d8[m capitalize OctoQuad and say to the left instead of side for strafe
+[33mcc9c525[m patch OctoquadTuner
+[33ma171bf0[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m2a3aedf[m patch natural decel tuners to use coast not brake
+[33mef374a7[m DcMotor direction should be REVERSE not REVERSED
+[33mefa5c5a[m patch imu config
+[33mcc47e22[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m7302994[m patch foresight tuner
+[33m0f86188[m hmm
+[33me2e1156[m OTOS tuner fixed
+[33m55c366f[m remove swerve + fusion and fix output java config names
+[33m431d1e5[m localization test
+[33m6b77029[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m90fb1b2[m add possible patches to braking identification tuners
+[33m0470fdd[m Swerve tuners
+[33m724a62a[m braking distance at 32 with cap and deceleration check
+[33m0832a28[m have nonzero controller coefficients
+[33m9d6fdec[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m2ed104b[m ForesightTuner
+[33m711c63c[m add Tests procedure to autotune
+[33m76de01c[m create Tests procedure and remove everything not autotune
+[33m2c5320d[m decel tuner
+[33m8af0bc8[m Merge pull request #97 from Mithilessh2010/pedro3
+[33m048f008[m IMU tuner + removed telemetry
+[33m224a021[m Three Wheel Autotune tuner
+[33mfa67aee[m patch Braking Identifiers
+[33md6bbcb8[m update OTOSTuner.java
+[33m6e1a7b2[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33maee4b80[m patch BrakingIdentification
+[33m9759520[m OTOS Tuner
+[33md80a2a7[m update seeds try to fix braking identification
+[33m207e3b0[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33mbe55b3b[m octoquad tuner patches
+[33mea68f61[m lil push on the braking tuners
+[33m565a09c[m add localizer update
+[33m1d496d7[m update autotuners & fix all offset tuners
+[33m549ff9c[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33mf39a409[m autotuners
+[33meafeace[m fixed offsets by checking for a zero pose
+[33m222cc80[m use !isStopRequested() instead of opmode active
+[33mb63279a[m trying to fix offsets
+[33m9ef0620[m Merge pull request #95 from Mithilessh2010/pedro3
+[33m2281ddc[m Two Wheel + IMU tuner
+[33m15d2b73[m update kp (alpha) and seeds & add what the robot will do during each tuner
+[33m457f9f2[m OctoquadTuner
+[33mf0e6660[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33mfe1b983[m update PID autotuners
+[33me4c3fe4[m try to fix -0.0 offsets calculation
+[33m3d416b7[m update seeds + input distance for the braking tuners
+[33m64ed2aa[m braking lower trials and wait time remove voltage sensor
+[33m2a0d818[m Merge pull request #93 from Mithilessh2010/pedro3
+[33m80dfb9a[m Changed From Expansion to Control Hub for Foresight
+[33m5fea5c8[m foresight tuner
+[33mb11a8be[m fix error
+[33m73700ba[m foresight tuner done!
+[33m735d782[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m6c7d7ac[m MeasurementStdevTuner.java
+[33madfc204[m add mecanum tuner
+[33m0ee8fb8[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33mf01ca47[m update BrakingIdentification tuners
+[33m82d0548[m fix decel identifiers
+[33m0596cf1[m added the velocity + decel identifiers brake coefficients next
+[33mffb5e09[m change tuner pole placement a bit to mirror lambda tuning
+[33m47b004a[m Trying to ensure offsets tuner works
+[33mc6bb25d[m Make sure direction identification have resolution
+[33m6e2705e[m Working on the Foresight AutoTuner
+[33m581973c[m AutoTune Pinpoint Tuner (Hardware)
+[33mceeaa34[m AutoTune Pinpoint Tuner (No Hardware)
+[33mbd114c4[m Deprecate HeadingAutoTuner
+[33m0e2f49a[m update StrafeTranslationalAutoTuner telemetry to match ForwardTranslationalAutoTuner
+[33m4e57355[m update automatic tuners
+[33mac115f0[m use baron's values
+[33m4ef45e4[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m8531b55[m overwriting baron's parameters for funsies
+[33m4685d2a[m offset tuners
+[33mbc3f093[m seems good
+[33m60169cd[m 4 -> 5
+[33m1aecd05[m Revert "local"
+[33m9524eaa[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m428c315[m local
+[33m814152e[m added time-based failsafes to predictive tuners
+[33mb651a7f[m Merge pull request #91 from Invicta8110/fix/offset-tuner
+[33m0537931[m fix offset display in AutomaticOffsetsTuner
+[33m34f43fd[m baron testing
+[33md4d41aa[m baron testing
+[33m8025bdc[m baron testing
+[33m4f7023e[m change translational controller makeup and add coast constants
+[33mf7d15e3[m 5 trials
+[33mf8318aa[m patch offset tuners
+[33me10b86f[m update AutomatedOffsetsTuner to average 4 trials
+[33m364ac2b[m patch Tuners for ForesightV3
+[33m369885d[m patch ThreeWheelAutomaticOffsetsTuner.java
+[33mbfa4698[m ThreeWheelAutomaticOffsetsTuner.java
+[33m9d3bb24[m patch ForwardBrakingIdentification and StrafeBrakingIdentification
+[33m8bb714d[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m9d377ef[m HeadingBrakingIdentification.java
+[33m6e2390e[m Merge pull request #87 from TechonVS/patch-1
+[33mbf1fce7[m Fix StrafeVelocityIdentificator from returning 0
+[33m67c0288[m Update tuners to ensure Pose is set to compensate for Pinpoint reset
+[33m6f73b57[m Merge remote-tracking branch 'origin/pedro3' into pedro3
+[33m94f07dd[m Update tuners to ensure Pose is set to compensate for Pinpoint reset
+[33m27deb7a[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m726c8b7[m patch telemetry for offset tuners and add test mode for heading autotuner
+[33md02b499[m Merge pull request #86 from FIRST-Tech-Challenge/master
+[33m7d5e919[m tuners work
+[33m0e3a3d8[m Merge pull request #85 from jjophoven/pedro3
+[33m1b91397[m braking identification
+[33m1735fa8[m Merge branch 'pedro3' of https://github.com/Pedro-Pathing/Quickstart into pedro3
+[33m7507ed1[m Clean up existing tuners and add LateralTranslationalAutoTuner
+[33md3aea9c[m Fix lateral Automatic tuner direction labels (right -> left)
+[33m26cd1fd[m Merge pull request #2114 from FIRST-Tech-Challenge/20260724-093406-release-candidate
+[33m465295f[m FtcRobotController v11.2
+[33m050fe1b[m StrafeTranslationalAutoTuner.java and also set offsets to 0
+[33mf865091[m Test opmodes
+[33mca1506b[m rename velocity/zpa tuners to identification as they are just finding irl constants
+[33mf2f3a59[m forward translational auto tuner
+[33m6f69c9e[m offset tuners (for 2 pods) and coast behavior tuners
+[33m245b17b[m adding tuners...
+[33me5f5daa[m Merge pull request #80 from FIRST-Tech-Challenge/master
+[33m4ed7c46[m Merge pull request #2095 from FIRST-Tech-Challenge/20260707-102819-release-candidate
+[33m0b2938b[m FtcRobotController v11.2
+[33m73e22db[m more testing...
+[33m7b8f40a[m Everything works :)
+[33mbb0dee4[m Update Line following logic and telemetry
+[33mf8ae81f[m parity between motor names and direction namings
+[33m46a3283[m Update to match new path api :)
+[33me49576c[m Hold works!
+[33m2b7ab27[m Hold Heading works
+[33med3f66b[m Hold Testing...
+[33m199aa01[m Remove Sloth
+[33mc76c47e[m Constants + LocalizationTest
+[33mffdc76d[m Pedro 3.0 initial testing
+[33m1426451[m Pedro 3.0 initial testing
+[33mc4d306d[m Pedro 3.0 initial testing
+[33m4d160da[m Update com.pedropathing:ftc dependency to 2.1.2
+[33m4c55679[m[33m ([m[1;33mtag: [m[1;33mv2.1.2[m[33m)[m Add Swerve + Updated PredictiveBrakingTuner
+[33m08c1c78[m[33m ([m[1;33mtag: [m[1;33mv2.1.1[m[33m)[m Update com.pedropathing:ftc dependency to 2.1.1
+[33m16aafdf[m fix: mistake-pr workflow on every fork (#61)
+[33m20d5c2e[m[33m ([m[1;33mtag: [m[1;33mv2.1.0[m[33m)[m Pedro 2.1.0
+[33mdc603d8[m Merge branch 'FIRST-Tech-Challenge:master' into master
+[33m2f265fd[m[33m ([m[1;33mtag: [m[1;33mv2.0.6[m[33m)[m Update Pedro FTC dependency version to 2.0.6
+[33m203c2d3[m Merge pull request #1944 from FIRST-Tech-Challenge/20251231-104637-release-candidate
+[33m8ce7df4[m Update Pedro version from 2.0.4 to 2.0.5
+[33mdc995e3[m FtcRobotController v11.1
+[33m47c3e31[m[33m ([m[1;33mtag: [m[1;33mv2.0.5[m[33m)[m Enforce one-time reopen for mistake PRs and disable auto-reopen after second close (#43)
+[33md9ae636[m Merge pull request #22 from Soupborsh/patch-1
+[33mdbaffc0[m fix: update distance moved displays
+[33m016e9d6[m feat: add telemetry to PIDF Tuners for error
+[33m155ffb6[m Merge pull request #28 from vlad1k337/master
+[33m867f42d[m Add Line Tuner to Manual tuning options
+[33mbe663d1[m Update com.pedropathing:ftc dependency to 2.0.4
+[33m26fccfd[m[33m ([m[1;33mtag: [m[1;33mv2.0.4[m[33m)[m Shift all tests to a center of (72, 72) instead of (0, 0) for Panels Field Visualization.
+[33m65f18d2[m Fix direction typo(change right to left)
+[33mf383449[m[33m ([m[1;33mtag: [m[1;33mv2.0.3[m[33m)[m 2.0.3 Pedro FTC + 1.0.7 Full Panels
+[33mdcd4e22[m Merge pull request #19 from bboonstra/patch-1
+[33mb390a6e[m Merge branch 'patch-1' of https://github.com/bboonstra/Quickstart into patch-1
+[33m1d6213b[m Fix path drawing in drawDebug
+[33m0396eb4[m Fix path drawing in drawDebug
+[33m63099c6[m Merge pull request #18 from bboonstra/patch-1
+[33m9be70b5[m Set Panels Field to Pedro Pathing in Tuning
+[33ma441256[m Merge pull request #12 from monkbroc/patch-1
+[33mc4014ee[m Replace additional instructions with move left instead of move right
+[33m2630c60[m[33m ([m[1;33mtag: [m[1;33mv2.0.2[m[33m)[m 2.0.2 Pedro FTC + 1.0.0 Pedro Telemetry + 1.0.6 Full Panels
+[33m0b87a2d[m 2.0.2 Pedro FTC + 1.0.0 Pedro Telemetry + 1.0.6 Full Panels
+[33m228a11f[m Fix: Update Panels Drawing Styles with Nonzero Thicknesses
+[33m098eae2[m[33m ([m[1;33mtag: [m[1;33mv2.0.1[m[33m)[m 2.0.1 Patch
+[33m32bf708[m Downgrade panels to 1.0.0
+[33m8771f8e[m 2.0.0 + SDK 11.0
+[33m40bc118[m Merge pull request #1545 from FIRST-Tech-Challenge/20250827-105138-release-candidate
+[33md600a76[m FtcRobotController v11.0
+[33m1271986[m Merge pull request #1503 from FIRST-Tech-Challenge/20250625-090416-release-candidate
+[33ma5d843e[m FtcRobotController v10.3
+[33m28d5246[m Merge pull request #1416 from FIRST-Tech-Challenge/20250121-174034-release-candidate
+[33m5f50780[m FtcRobotController v10.2
+[33mee16f8e[m Merge pull request #1250 from FIRST-Tech-Challenge/20241102-092223-release-candidate
+[33m9f11128[m FtcRobotController v10.1
+[33m6af9bb6[m Merge pull request #1074 from FIRST-Tech-Challenge/20240919-122750-release-candidate
+[33m054017d[m FtcRobotController v10.1
+[33m442c867[m Update README.md
+[33mf75e498[m Merge pull request #1038 from FIRST-Tech-Challenge/20240828-111152-release-candidate
+[33m7158b61[m FtcRobotController v10.0
+[33m6ce588f[m Merge pull request #990 from FIRST-Tech-Challenge/20240701-085519-release-candidate
+[33m48019d0[m FtcRobotController v9.2
+[33m1da45a3[m Merge pull request #941 from FIRST-Tech-Challenge/20240215-115542-release-candidate
+[33mc303962[m FtcRobotController v9.1
+[33mf326c0d[m Merge pull request #731 from FIRST-Tech-Challenge/20230929-083754-release-candidate
+[33mc023e97[m FtcRobotController v9.0.1
+[33mf3a5a54[m Merge pull request #674 from FIRST-Tech-Challenge/20230830-154348-release-candidate
+[33m4de7b1e[m FtcRobotController v9.0
+[33m660a2f6[m Merge pull request #654 from FIRST-Tech-Challenge/20230707-131020-release-candidate
+[33m5c8b4c4[m FtcRobotController v8.2
+[33m0879b47[m Merge pull request #506 from FIRST-Tech-Challenge/20221201-150726-release-candidate
+[33m3383440[m FtcRobotController v8.1.1
+[33m501c7c0[m Merge pull request #488 from FIRST-Tech-Challenge/20221121-115119-release-candidate
+[33m35d4aa7[m FtcRobotController v8.1
+[33m2390680[m Merge pull request #344 from FIRST-Tech-Challenge/20220907-131644-release-candidate
+[33me0282fc[m FtcRobotController v8.0
+[33maba72e5[m Merge pull request #324 from FIRST-Tech-Challenge/20220723-130006-release-candidate
+[33mfe758ed[m FtcRobotController v7.2
+[33me945da2[m Merge pull request #274 from FIRST-Tech-Challenge/20211223-120805-release-candidate
+[33m439a5bf[m FtcRobotController v7.1
+[33m704b694[m Merge pull request #159 from FIRST-Tech-Challenge/20210915-141025-release-candidate
+[33m724f759[m FtcRobotController v7.0
+[33mcd037e0[m Merge pull request #105 from FIRST-Tech-Challenge/20210218-074821-release-candidate
+[33m6e7dfbf[m FtcRobotController v6.2
+[33m5b8d84a[m Merge pull request #68 from FIRST-Tech-Challenge/2020.22.12-fix-javadoc-url
+[33me11a44a[m Fix broken urls in README
+[33md010c1b[m Merge pull request #62 from FIRST-Tech-Challenge/20201209-113742-release-candidate
+[33m0c811a0[m FtcRobotController v6.1
+[33m09359bb[m Merge pull request #7 from FIRST-Tech-Challenge/missing-gradlew
+[33m314c650[m Missing gradle wrappers
+[33m7ab3861[m Merge pull request #1 from FIRST-Tech-Challenge/20200921-085816-release-candidate
+[33m00cbf34[m FtcRobotController v6.0
+[33m8b8b098[m Update .gitignore
+[33m47c5872[m Update .gitignore
+[33m7682f44[m Update .gitignore
+[33mebb3ce8[m Update .gitignore
+[33me77eeda[m Initial commit

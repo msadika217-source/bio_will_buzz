@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.pedro;
 import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
@@ -32,8 +32,8 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
  * !! Constants.java must be fixed before this can follow ANY path: its Foresight numbers say the robot
  * !! tops out at 3.8 in/s, and two drive motors are mapped to each other's names. Fix that, re-tune, then run this.
  */
-@Autonomous(name = "Comp2_SouthRed", group = "Autonomous")
-public class Comp2_SouthRed extends LinearOpMode {
+@Autonomous(name = "Comp2_SOUTH_Red", group = "Autonomous")
+public class Comp2_SOUTH_Red extends LinearOpMode {
 
     private Follower follower;
 
