@@ -93,12 +93,15 @@ public class BioWillBuzzRed extends OpMode {
     // TO MEASURE. This is the MOTOR's RPM (the encoder is on the motor), so the chain ratio doesn't matter here.
     // It must be BELOW the speed the wheel reaches at full power on a tired battery, or there is no extra
     // power left to win the speed back after each Pollen.
-    static final double SHOOT_RPM = 0;                 // 0 = no speed control: OUTTAKE_POWER below
+    // Dec 10: the wheel ran at 3186 RPM at 65%; in the video the Pollen that went in (2 and 3) left at ~95% of
+    // the 1st one's speed -> 0.95 x 3186 = 3030. Set to 0 to go back to plain OUTTAKE_POWER (no speed control).
+    static final double SHOOT_RPM = 3030;
     // Power for both flywheel motors while SHOOT_RPM = 0. It is the power at 12 V: on a fuller battery it sends a
     // bit less, on a tired one a bit more, so the wheel gets the same push all match (13 V -> 0.60, 11.5 V -> 0.68).
     static final double OUTTAKE_POWER = 0.65;          // asked for Dec 9 (full power was too fast)
     static final double TICKS_PER_REV = 28;            // goBILDA 5000-0002-4008 bare motor encoder (6000 RPM)
-    static final double FLY_kV = 1.0 / 2800.0;         // F: power per tick/s at 12 V (6000 RPM = 2800 ticks/s)
+    static final double FLY_kV = 1.0 / 2290.0;         // F: power per tick/s at 12 V. Measured Dec 10: 65% -> 3186 RPM
+    //    (= 1487 ticks/s), so 0.65 / 1487 = 1/2290 (V2 used 1/2800)
     static final double FLY_kS = 0.0;                  // F: extra power to overcome friction
     static final double FLY_kP = 0.004;                // P: push back when a Pollen slows the wheel (V2)
     static final double FLY_kI = 0.012;                // I: learns the leftover power it needs to hold speed (V2)
