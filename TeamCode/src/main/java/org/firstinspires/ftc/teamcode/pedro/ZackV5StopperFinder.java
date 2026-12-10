@@ -7,8 +7,8 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
 
 /*
  * ZackV5StopperFinder - finds CLOSED and OPEN for the V5 stopper servo.
- * Stand-alone: it needs no other V5 file. Same 500-2500 range as ZackV5Robot (the numbers only
- * work with that range).
+ * Stand-alone: it needs no other file. Same 500-2500 range as the 4 TeleOps (BioWillBuzzRed/Blue,
+ * BioBuzzred2players, Biobuzzblue2players) - the numbers only work with that range.
  *
  *   stopper = Expansion Hub servo 5
  *   CLOSED  = the arm ACROSS the transfer path, so a Pollen stops against it and cannot reach the flywheel.
@@ -16,6 +16,8 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
  *
  * The V5 mount is NEW, so none of V2's stopper numbers (0.100 / 0.450) mean anything here.
  * MEASURED Dec 5: CLOSED 0.630, OPEN 0.370 (already saved below; Square jumps between them).
+ * !! The stopper has been MOVED since: those old numbers may now push the arm into something.
+ * !! Don't run the TeleOps until the new numbers are in them (they move the stopper to CLOSED at START).
  *
  * SAFETY
  *   - This test powers NO motor. Keep the flywheel and the intake OFF the whole time.
@@ -34,12 +36,13 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
  *   Circle            : LIMP right now
  *
  * THE STEPS
- *   1. Press D-pad UP once (powers it at CLOSED 0.630). If it buzzes there, press Circle and tell me.
+ *   1. Press D-pad UP once (powers it at the OLD CLOSED 0.630). If it buzzes or hits something there,
+ *      press Circle at once, move the arm off it by hand, then step with D-pad DOWN / UP from there.
  *   2. Move to CLOSED: arm across the path. Drop a Pollen in from the intake side by hand: it must
  *      stop on the arm. Cross to save.
  *   3. Move to OPEN: arm fully clear. The Pollen must pass without touching it. Triangle to save.
  *   4. Square 5-6 times: it must swing freely, hit NOTHING, and sit silent at both ends.
- *   5. Send me the "PASTE INTO ZackV5Robot" line.
+ *   5. Send me the "NEW STOPPER NUMBERS" line (or a photo of the screen).
  */
 @TeleOp(name = "ZackV5StopperFinder", group = "V5 Test")
 public class ZackV5StopperFinder extends OpMode {
@@ -47,8 +50,8 @@ public class ZackV5StopperFinder extends OpMode {
     static final String STOPPER_NAME = "stopper";
     static final int PWM_MIN_US = 500;
     static final int PWM_MAX_US = 2500;
-    // Measured Dec 5 (same numbers as ZackV5Robot). The finder starts with them saved, so Square works
-    // right away. Re-measure and send the new PASTE line only if the stopper is remounted.
+    // Measured Dec 5 (same numbers as the TeleOps). The finder starts with them saved, so Square works
+    // right away. The stopper has been moved, so re-measure both.
     static final double STOPPER_CLOSED = 0.630;
     static final double STOPPER_OPEN   = 0.370;
     static final double START_POS = STOPPER_CLOSED;   // the first press powers it at CLOSED
@@ -132,7 +135,7 @@ public class ZackV5StopperFinder extends OpMode {
         }
         telemetry.addLine("Buzzing while sitting still = pushing into something: Circle, then back off 0.01.");
         telemetry.addLine("");
-        telemetry.addLine(String.format("PASTE INTO ZackV5Robot: STOPPER_CLOSED = %s; STOPPER_OPEN = %s;",
+        telemetry.addLine(String.format("NEW STOPPER NUMBERS (for the 4 TeleOps): STOPPER_CLOSED = %s; STOPPER_OPEN = %s;",
                 Double.isNaN(closed) ? "?" : String.format("%.3f", closed),
                 Double.isNaN(open) ? "?" : String.format("%.3f", open)));
         telemetry.addLine("D-pad +/-0.01 | D-pad R/L +/-0.002 | R1/L1 +/-0.05 | Cross CLOSED | Triangle OPEN | Square jump | Circle LIMP");

@@ -42,15 +42,16 @@ import java.util.Locale;
  * HIVE is; the Pinpoint's gyro turns the robot there and holds it, even if the tag flickers for a moment.
  * Let go of Cross and the right stick turns the robot again.
  *
- * TURRET: no longer turns. It is held at CENTER (the outtake facing the flower intake ramp).
+ * EXPANSION HUB MOTORS: "intake" + "intake2" (the 2 transfer motors) and "outtake" + "outtake2" (the 2 flywheel
+ * motors). No turret. All 4 names must be in the robot config, spelled exactly like this.
  *
  * FLYWHEEL SPEED CONTROL (V2's flywheel PIDF, copied in): R1 spins the flywheel to SHOOT_RPM and HOLDS it there.
  * When a Pollen hits the wheel and slows it, it pushes harder (up to full power) until it is back at speed,
  * and the power is scaled by 12 V / battery so a tired battery gives the same speed as a full one.
- * SHOOT_RPM = 0 means "no speed control, plain full power" (how it was before). The Driver Hub shows the RPM and a
- * Pollen log either way, so you can measure the right SHOOT_RPM with this same TeleOp.
+ * SHOOT_RPM = 0 means "no speed control": both flywheel motors run at OUTTAKE_POWER (65%, battery-adjusted).
+ * The Driver Hub shows the RPM and a Pollen log either way, so you can measure the right SHOOT_RPM with this TeleOp.
  *
- * !! BEFORE INIT: turret at CENTER and the robot STILL (the turret encoder and the Pinpoint zero at INIT).
+ * !! BEFORE INIT: the robot STILL (the Pinpoint zeros at INIT).
  */
 @TeleOp(name = "BioWillBuzzRed", group = "Drive")
 public class BioWillBuzzRed extends OpMode {
@@ -60,7 +61,6 @@ public class BioWillBuzzRed extends OpMode {
     static final String INTAKE2_NAME    = "intake2";
     static final String OUTTAKE_NAME    = "outtake";
     static final String OUTTAKE2_NAME   = "outtake2";
-    static final String TURRET_NAME     = "turret";
     static final String LIMELIGHT_NAME  = "limelight";
     static final String ARM_LEFT_NAME   = "AxonLeft";
     static final String ARM_RIGHT_NAME  = "AxonRight";
@@ -72,8 +72,7 @@ public class BioWillBuzzRed extends OpMode {
     static final DcMotorSimple.Direction INTAKE_DIR   = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction INTAKE2_DIR  = DcMotorSimple.Direction.REVERSE;
     static final DcMotorSimple.Direction OUTTAKE_DIR  = DcMotorSimple.Direction.REVERSE;
-    static final DcMotorSimple.Direction OUTTAKE2_DIR = DcMotorSimple.Direction.FORWARD;
-    static final DcMotorSimple.Direction TURRET_DIR   = DcMotorSimple.Direction.FORWARD;
+    static final DcMotorSimple.Direction OUTTAKE2_DIR = DcMotorSimple.Direction.FORWARD;   // TO TEST: faces the other way from "outtake"
 
     // ======================= SERVOS & RAMP =======================
     static final int SERVO_PWM_MIN_US = 500;
@@ -84,24 +83,20 @@ public class BioWillBuzzRed extends OpMode {
     static final double ARM_RIGHT_DOWN = 0.740;
     static final double ARM_RIGHT_UP   = 0.110;
 
-    static final double STOPPER_CLOSED = 0.630;
-    static final double STOPPER_OPEN   = 0.370;
+    static final double STOPPER_CLOSED = 0.320;   // measured Dec 9 (stopper moved)
+    static final double STOPPER_OPEN   = 0.110;   // measured Dec 9 (stopper moved)
 
     static final double RGB_RED   = 0.309;
     static final double RGB_GREEN = 0.489;
-
-    // ======================= TURRET (held at CENTER) =======================
-    static final double TURRET_TICKS_PER_DEG = 6.306;   // measured Dec 5
-    static final double TURRET_HOLD_KP       = 0.02;    // power per degree off CENTER
-    static final double TURRET_HOLD_KS       = 0.06;    // small push to beat friction
-    static final double TURRET_HOLD_MAX      = 0.30;
-    static final double TURRET_HOLD_DEADBAND = 1.5;     // degrees: closer than this = leave it
 
     // ======================= FLYWHEEL (R1 on, D-pad DOWN off) =======================
     // TO MEASURE. This is the MOTOR's RPM (the encoder is on the motor), so the chain ratio doesn't matter here.
     // It must be BELOW the speed the wheel reaches at full power on a tired battery, or there is no extra
     // power left to win the speed back after each Pollen.
-    static final double SHOOT_RPM = 0;                 // 0 = plain full power, no speed control (old behaviour)
+    static final double SHOOT_RPM = 0;                 // 0 = no speed control: OUTTAKE_POWER below
+    // Power for both flywheel motors while SHOOT_RPM = 0. It is the power at 12 V: on a fuller battery it sends a
+    // bit less, on a tired one a bit more, so the wheel gets the same push all match (13 V -> 0.60, 11.5 V -> 0.68).
+    static final double OUTTAKE_POWER = 0.65;          // asked for Dec 9 (full power was too fast)
     static final double TICKS_PER_REV = 28;            // goBILDA 5000-0002-4008 bare motor encoder (6000 RPM)
     static final double FLY_kV = 1.0 / 2800.0;         // F: power per tick/s at 12 V (6000 RPM = 2800 ticks/s)
     static final double FLY_kS = 0.0;                  // F: extra power to overcome friction
@@ -138,7 +133,7 @@ public class BioWillBuzzRed extends OpMode {
     // ========================================================
 
     private Mecanum drivetrain;
-    private DcMotorEx intake, intake2, outtake, outtake2, turret;
+    private DcMotorEx intake, intake2, outtake, outtake2;
     private ServoImplEx armLeft, armRight, stopper;
     private Servo rgbLight, rgbLight2;
     private Limelight3A limelight;
@@ -180,6 +175,20 @@ public class BioWillBuzzRed extends OpMode {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
 
+        // Check every name first, so ALL missing ones show at once (names are case-sensitive)
+        List<String> missing = new ArrayList<>();
+        for (String n : new String[]{INTAKE_NAME, INTAKE2_NAME, OUTTAKE_NAME, OUTTAKE2_NAME}) {
+            if (hardwareMap.tryGet(DcMotorEx.class, n) == null) missing.add(n);
+        }
+        for (String n : new String[]{ARM_LEFT_NAME, ARM_RIGHT_NAME, STOPPER_NAME}) {
+            if (hardwareMap.tryGet(ServoImplEx.class, n) == null) missing.add(n);
+        }
+        if (hardwareMap.tryGet(Limelight3A.class, LIMELIGHT_NAME) == null) missing.add(LIMELIGHT_NAME);
+        if (!missing.isEmpty()) {
+            throw new IllegalArgumentException("Not in the robot config (names are case-sensitive): \""
+                    + String.join("\", \"", missing) + "\"");
+        }
+
         drivetrain = new Mecanum(hardwareMap, Constants.drivetrainConfig);
 
         intake = hardwareMap.get(DcMotorEx.class, INTAKE_NAME);
@@ -196,18 +205,10 @@ public class BioWillBuzzRed extends OpMode {
         outtake.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         outtake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);   // the code below does the speed control, not the hub
 
-        outtake2 = hardwareMap.tryGet(DcMotorEx.class, OUTTAKE2_NAME);
-        if (outtake2 != null) {
-            outtake2.setDirection(OUTTAKE2_DIR);
-            outtake2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-            outtake2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
-
-        turret = hardwareMap.get(DcMotorEx.class, TURRET_NAME);
-        turret.setDirection(TURRET_DIR);
-        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);   // 0 = CENTER: turret must be at CENTER now
-        turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        outtake2 = hardwareMap.get(DcMotorEx.class, OUTTAKE2_NAME);   // 2nd flywheel motor
+        outtake2.setDirection(OUTTAKE2_DIR);
+        outtake2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        outtake2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         armLeft = hardwareMap.get(ServoImplEx.class, ARM_LEFT_NAME);
         armLeft.setPwmRange(new PwmControl.PwmRange(SERVO_PWM_MIN_US, SERVO_PWM_MAX_US));
@@ -234,7 +235,7 @@ public class BioWillBuzzRed extends OpMode {
     public void init_loop() {
         updateBattery();
         updateHive();
-        telemetry.addLine("BioWillBuzzRed: turret at CENTER and robot STILL?");
+        telemetry.addLine("BioWillBuzzRed: robot STILL?");
         telemetry.addData("Limelight sees", hiveText);
         telemetry.addData("Battery", String.format(Locale.US, "%.2f V", volts));
         telemetry.update();
@@ -275,15 +276,6 @@ public class BioWillBuzzRed extends OpMode {
         }
 
         drivetrain.drive(new DrivePowers(forward, strafe, turn), true);
-
-        // ---- Turret: held at CENTER ----
-        double turretDeg = turret.getCurrentPosition() / TURRET_TICKS_PER_DEG;
-        double turretPower = 0;
-        if (Math.abs(turretDeg) > TURRET_HOLD_DEADBAND) {
-            turretPower = -(TURRET_HOLD_KP * turretDeg + Math.copySign(TURRET_HOLD_KS, turretDeg));
-            turretPower = Math.max(-TURRET_HOLD_MAX, Math.min(TURRET_HOLD_MAX, turretPower));
-        }
-        turret.setPower(turretPower);
 
         // ---- Intake (gamepad1: Square in, Circle out) ----
         if (gamepad1.square) {
@@ -334,7 +326,6 @@ public class BioWillBuzzRed extends OpMode {
         telemetry.addData("Outtake", flywheelText());
         telemetry.addData("Pollen log", pollenLog());
         telemetry.addData("Stopper", wasStopperOpen ? "OPEN" : "CLOSED");
-        telemetry.addData("Turret", String.format(Locale.US, "held at CENTER (%+.0f deg)", turretDeg));
         telemetry.addData("Battery", String.format(Locale.US, "%.2f V %s", volts, volts < 12.0 ? " <- LOW, CHARGE" : ""));
         telemetry.update();
     }
@@ -497,7 +488,7 @@ public class BioWillBuzzRed extends OpMode {
             flyEncoderDead = false;                              // checked again on the next spin-up
             // flyIntegral is KEPT, so the next spin-up lands on the right speed straight away
         } else if (SHOOT_RPM <= 0 || flyEncoderDead) {
-            flyPower = 1.0;                                      // no speed control: plain full power
+            flyPower = Math.min(1.0, OUTTAKE_POWER * batteryScale());   // no speed control: 65% at 12 V
         } else {
             double targetTps = SHOOT_RPM / 60.0 * TICKS_PER_REV;
             double error = targetTps - tps;
@@ -519,7 +510,7 @@ public class BioWillBuzzRed extends OpMode {
             flyPower = Math.max(0.0, Math.min(1.0, p));
 
             // Encoder check: lots of power but the encoder says the wheel isn't turning -> cable out.
-            // Then it falls back to plain full power (so you can still shoot) and says so on the screen.
+            // Then it falls back to OUTTAKE_POWER (so you can still shoot) and says so on the screen.
             if (flyPower > 0.5 && flyRpm < 200) {
                 if (flyDeadSince < 0) flyDeadSince = now;
                 else if (now - flyDeadSince > 1.0) flyEncoderDead = true;
@@ -528,7 +519,7 @@ public class BioWillBuzzRed extends OpMode {
             }
         }
         outtake.setPower(flyPower);
-        if (outtake2 != null) outtake2.setPower(flyPower);
+        outtake2.setPower(flyPower);
 
         // Pollen log: starts once the wheel has held a steady speed for 0.25 s, so spin-up never counts as a Pollen.
         if (on && !flyEncoderDead) {
@@ -607,8 +598,8 @@ public class BioWillBuzzRed extends OpMode {
 
     private String flywheelText() {
         if (flyPower == 0 && !isOuttakeOn) return "OFF (R1 to start)";
-        if (flyEncoderDead) return String.format(Locale.US, "FULL POWER - outtake encoder reads 0, check its cable (%.0f RPM)", flyRpm);
-        if (SHOOT_RPM <= 0) return String.format(Locale.US, "FULL POWER, no speed control (%.0f RPM)", flyRpm);
+        if (flyEncoderDead) return String.format(Locale.US, "%.0f%% POWER - outtake encoder reads 0, check its cable (%.0f RPM)", OUTTAKE_POWER * 100, flyRpm);
+        if (SHOOT_RPM <= 0) return String.format(Locale.US, "%.0f%% POWER (sending %.2f), no speed control | %.0f RPM", OUTTAKE_POWER * 100, flyPower, flyRpm);
         return String.format(Locale.US, "%.0f / %.0f RPM %s | power %.2f", flyRpm, SHOOT_RPM,
                 Math.abs(SHOOT_RPM - flyRpm) < READY_RPM_TOLERANCE ? "AT SPEED" : (flySatHigh ? "catching up (full power)" : "..."), flyPower);
     }
