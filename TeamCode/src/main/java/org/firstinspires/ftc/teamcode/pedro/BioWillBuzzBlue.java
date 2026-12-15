@@ -42,6 +42,14 @@ import java.util.Locale;
  * HIVE is; the Pinpoint's gyro turns the robot there and holds it, even if the tag flickers for a moment.
  * Let go of Cross and the right stick turns the robot again.
  *
+ * SHOOT ON THE MOVE (Dec 15, still hold Cross - no new buttons): you can keep driving with the left stick while
+ * aiming. A Pollen leaves the robot carrying the robot's own speed, so while moving it would land off to the side
+ * (or long / short). So the robot aims at a "virtual HIVE": where the HIVE is MINUS how far the robot travels
+ * while the Pollen is in the air. The Limelight finds the HIVE; the Pinpoint knows where the robot is and how fast
+ * it is going (it keeps the HIVE's position even when the tag flickers), and the robot turns to lead the shot.
+ * The flywheel speed comes from SHOT_TABLE for the virtual HIVE's distance (TO MEASURE - one speed until then).
+ * Standing still it aims exactly like before. SHOOT_ON_THE_MOVE = false turns it all off.
+ *
  * EXPANSION HUB MOTORS: "intake" + "intake2" (the 2 transfer motors) and "outtake" + "outtake2" (the 2 flywheel
  * motors). No turret. All 4 names must be in the robot config, spelled exactly like this.
  *
@@ -122,6 +130,27 @@ public class BioWillBuzzBlue extends OpMode {
     static final double AIM_TOLERANCE  = 1.5;     // "LOCKED" within this many degrees
     static final double AIM_OFFSET_DEG = 0.0;     // + if shots land LEFT, - if they land RIGHT
 
+    // ======================= SHOOT ON THE MOVE (hold Cross while driving) =======================
+    static final boolean SHOOT_ON_THE_MOVE = true;
+    // TO TUNE: how long a Pollen is in the air (seconds) when shot from 50 in; it scales with distance.
+    // ~0.6 s is a physics guess for this flywheel/hood. Tune it by driving SIDEWAYS past the HIVE at a steady
+    // speed while shooting: Pollen land BEHIND (where the robot came from) -> make it bigger; land AHEAD -> smaller.
+    static final double FLIGHT_TIME_AT_50IN = 0.6;
+    // TO MEASURE: where the Limelight lens is from the robot's centre (the middle of the 4 wheels), in inches.
+    static final double CAMERA_FORWARD_IN = 8.0;
+    static final double CAMERA_LEFT_IN    = 0.0;
+    // TO MEASURE: flywheel speed for each distance, shooting STANDING STILL. Distance = the "Shoot on move" line's
+    // HIVE distance. Stand at a distance, change the RPM until all 4 go in, write both numbers here, nearest first.
+    // With one row it always uses that speed (same as SHOOT_RPM, like before).
+    static final double[][] SHOT_TABLE = {
+            {50, SHOOT_RPM},
+    };
+    static final double HIVE_MEMORY_SEC  = 2.0;   // keeps aiming at the HIVE's last known spot this long without a tag
+    static final double HIVE_BLEND       = 0.3;   // how much each new Limelight picture moves that spot (0-1)
+    static final double HIVE_JUMP_IN     = 15.0;  // a picture this far from the spot = new spot (e.g. the other CELL came up)
+    static final double MAX_LEAD_SPEED   = 70.0;  // robot speed (in/s) used for the lead is capped at this
+    static final double AIM_KF           = 0.0033; // turn power per deg/s the aim has to keep turning while you drive
+
     // ======================= LIMELIGHT / HIVE =======================
     // BLUE HIVE: two CELLS, a 4-tag cluster under each (tags 38-45). Only the upward CELL scores;
     // its tags are about 15 in higher than the downward CELL's.
@@ -167,10 +196,22 @@ public class BioWillBuzzBlue extends OpMode {
     // Aim
     private static final int HISTORY = 128;
     private final double[] histTime = new double[HISTORY], histHeading = new double[HISTORY];
+    private final double[] histX = new double[HISTORY], histY = new double[HISTORY];
     private int histIndex = 0, histCount = 0;
     private double heading = 0, yawRate = 0, lastHeading = 0, lastTime = -1;
     private boolean hasAim = false, locked = false;
     private double aimHeading = 0, aimError = 0;
+
+    // Shoot on the move: robot position/speed from the Pinpoint (inches, its own frame from INIT), the HIVE's spot
+    private double robotX = 0, robotY = 0, velX = 0, velY = 0;
+    private double hiveFwdIn = Double.NaN, hiveLeftIn = Double.NaN;   // this picture: HIVE from the lens, flat on the floor
+    private int hiveBase = -1;
+    private boolean hiveKnown = false;
+    private double hiveX = 0, hiveY = 0, hiveSeenAt = -1;
+    private int hiveKnownBase = -1;
+    private double shotDistIn = -1, leadDeg = 0, aimRate = 0, lastAimHeading = 0, lastAimTime = -1;
+    private double targetRpm = SHOOT_RPM;
+    private boolean leading = false;
 
     @Override
     public void init() {
@@ -265,17 +306,26 @@ public class BioWillBuzzBlue extends OpMode {
         double turn    = -gamepad1.right_stick_x;
 
         // ---- Aim the robot at the BLUE HIVE (gamepad1 holds Cross) ----
+        leading = false;
+        targetRpm = SHOOT_RPM;
         if (gamepad1.cross) {
-            if (hiveSeen) {
+            double now = System.nanoTime() / 1e9;
+            if (SHOOT_ON_THE_MOVE && hiveKnown && now - hiveSeenAt < HIVE_MEMORY_SEC) {
+                aimAtMovingShot(now);                     // lead the shot for the robot's speed (see aimAtMovingShot)
+                hasAim = true;
+            } else if (hiveSeen) {
                 // where was the robot facing when the picture was TAKEN? aim from there
-                double headingThen = headingAt(System.nanoTime() / 1e9 - hiveFrameAgeMs / 1000.0);
+                double headingThen = headingAt(now - hiveFrameAgeMs / 1000.0);
                 aimHeading = norm(headingThen - (hiveErrorDeg + AIM_OFFSET_DEG));
+                aimRate = 0;
                 hasAim = true;
             }
             if (hasAim) turn = aimTurnPower();
         } else {
             hasAim = false;
             locked = false;
+            lastAimTime = -1;
+            aimRate = 0;
         }
 
         drivetrain.drive(new DrivePowers(forward, strafe, turn), true);
@@ -326,6 +376,7 @@ public class BioWillBuzzBlue extends OpMode {
                 : "no BLUE HIVE tag in view")
                 : "hold Cross to aim");
         telemetry.addData("Limelight sees", hiveText);
+        telemetry.addData("Shoot on move", shootOnMoveText());
         telemetry.addData("Outtake", flywheelText());
         telemetry.addData("Pollen log", pollenLog());
         telemetry.addData("Stopper", wasStopperOpen ? "OPEN" : "CLOSED");
@@ -345,17 +396,22 @@ public class BioWillBuzzBlue extends OpMode {
         aimError = norm(aimHeading - heading);
         if (locked && Math.abs(aimError) > 2 * AIM_TOLERANCE) locked = false;
         if (!locked && Math.abs(aimError) < AIM_TOLERANCE && Math.abs(yawRate) < 20) locked = true;
-        double p = AIM_KP * aimError - AIM_KD * yawRate;
+        // KF: while you drive, the aim keeps moving, so turn at that rate too; KD brakes only the difference
+        double p = AIM_KP * aimError + AIM_KD * (aimRate - yawRate) + AIM_KF * aimRate;
         if (!locked) p += Math.copySign(AIM_KS, aimError);
         p *= batteryScale();
         return Math.max(-AIM_MAX_POWER, Math.min(AIM_MAX_POWER, p));
     }
 
-    /** Pinpoint gyro heading (+ = LEFT) and turn speed, plus a short history for the camera delay. */
+    /** Pinpoint heading (+ = LEFT), turn speed, position and speed, plus a short history for the camera delay. */
     private void updateHeading() {
         pinpoint.update();
         double now = System.nanoTime() / 1e9;
         heading = Math.toDegrees(pinpoint.pose().heading());
+        robotX = pinpoint.pose().x();
+        robotY = pinpoint.pose().y();
+        velX += 0.5 * (pinpoint.velocity().vx - velX);       // smoothed a little
+        velY += 0.5 * (pinpoint.velocity().vy - velY);
         if (lastTime > 0) {
             double dt = now - lastTime;
             if (dt > 0.001 && dt < 0.2) yawRate += 0.5 * (norm(heading - lastHeading) / dt - yawRate);
@@ -364,17 +420,124 @@ public class BioWillBuzzBlue extends OpMode {
         lastTime = now;
         histTime[histIndex] = now;
         histHeading[histIndex] = heading;
+        histX[histIndex] = robotX;
+        histY[histIndex] = robotY;
         histIndex = (histIndex + 1) % HISTORY;
         if (histCount < HISTORY) histCount++;
     }
 
     private double headingAt(double time) {
-        double best = heading, bestDiff = Double.MAX_VALUE;
+        return histHeading[historyIndexAt(time)];
+    }
+
+    /** The history slot closest to `time` (or the latest one if there is no history yet). */
+    private int historyIndexAt(double time) {
+        if (histCount == 0) {
+            histTime[0] = time;
+            histHeading[0] = heading;
+            histX[0] = robotX;
+            histY[0] = robotY;
+            return 0;
+        }
+        int best = (histIndex - 1 + HISTORY) % HISTORY;
+        double bestDiff = Double.MAX_VALUE;
         for (int i = 0; i < histCount; i++) {
             double d = Math.abs(histTime[i] - time);
-            if (d < bestDiff) { bestDiff = d; best = histHeading[i]; }
+            if (d < bestDiff) { bestDiff = d; best = i; }
         }
         return best;
+    }
+
+    // ======================= SHOOT ON THE MOVE =======================
+
+    /**
+     * A Pollen keeps the robot's speed when it leaves. So aim at the HIVE minus (robot speed x time in the air):
+     * that "virtual HIVE" is where the shot has to be pointed so the robot's own speed carries it onto the real one.
+     * Time in the air depends on the distance, which depends on the virtual HIVE, so it is worked out 3 times.
+     * Sets aimHeading, aimRate (how fast the aim is moving), leadDeg, shotDistIn and targetRpm.
+     */
+    private void aimAtMovingShot(double now) {
+        double vx = velX, vy = velY;
+        double speed = Math.hypot(vx, vy);
+        if (speed > MAX_LEAD_SPEED) { vx *= MAX_LEAD_SPEED / speed; vy *= MAX_LEAD_SPEED / speed; }
+        double gx = hiveX, gy = hiveY;
+        for (int i = 0; i < 3; i++) {
+            double d = Math.hypot(gx - robotX, gy - robotY);
+            double t = FLIGHT_TIME_AT_50IN * d / 50.0;
+            gx = hiveX - vx * t;
+            gy = hiveY - vy * t;
+        }
+        double realBearing = Math.toDegrees(Math.atan2(hiveY - robotY, hiveX - robotX));
+        double bearing = Math.toDegrees(Math.atan2(gy - robotY, gx - robotX));
+        leadDeg = norm(bearing - realBearing);
+        shotDistIn = Math.hypot(gx - robotX, gy - robotY);
+        double newAim = norm(bearing - AIM_OFFSET_DEG);
+        if (lastAimTime > 0 && now - lastAimTime > 0.001 && now - lastAimTime < 0.2) {
+            aimRate += 0.3 * (norm(newAim - lastAimHeading) / (now - lastAimTime) - aimRate);
+        } else {
+            aimRate = 0;
+        }
+        lastAimHeading = newAim;
+        lastAimTime = now;
+        aimHeading = newAim;
+        targetRpm = rpmFor(shotDistIn);
+        leading = true;
+    }
+
+    /** Flywheel speed for a distance from SHOT_TABLE (straight line between rows, ends held flat). */
+    private static double rpmFor(double distIn) {
+        double[][] t = SHOT_TABLE;
+        if (SHOOT_RPM <= 0 || t.length == 0) return SHOOT_RPM;
+        if (distIn <= t[0][0]) return t[0][1];
+        for (int i = 1; i < t.length; i++) {
+            if (distIn <= t[i][0]) {
+                double f = (distIn - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+                return t[i - 1][1] + f * (t[i][1] - t[i - 1][1]);
+            }
+        }
+        return t[t.length - 1][1];
+    }
+
+    /**
+     * Each Limelight picture with a distance: where is the HIVE in the Pinpoint's frame? Uses where the robot WAS
+     * when the picture was taken (camera delay), plus where the lens sits on the robot. Blends into the remembered
+     * spot so one shaky picture doesn't jerk the aim; a big jump (the other CELL came up) starts a new spot.
+     */
+    private void updateHiveSpot() {
+        if (!hiveSeen || Double.isNaN(hiveFwdIn)) return;
+        double now = System.nanoTime() / 1e9;
+        int k = historyIndexAt(now - hiveFrameAgeMs / 1000.0);
+        double h = Math.toRadians(histHeading[k]), c = Math.cos(h), s = Math.sin(h);
+        double camX = histX[k] + CAMERA_FORWARD_IN * c - CAMERA_LEFT_IN * s;
+        double camY = histY[k] + CAMERA_FORWARD_IN * s + CAMERA_LEFT_IN * c;
+        double mx = camX + hiveFwdIn * c - hiveLeftIn * s;
+        double my = camY + hiveFwdIn * s + hiveLeftIn * c;
+        boolean fresh = !hiveKnown || now - hiveSeenAt > HIVE_MEMORY_SEC || hiveBase != hiveKnownBase
+                || Math.hypot(mx - hiveX, my - hiveY) > HIVE_JUMP_IN;
+        if (fresh) {
+            hiveX = mx;
+            hiveY = my;
+        } else {
+            hiveX += HIVE_BLEND * (mx - hiveX);
+            hiveY += HIVE_BLEND * (my - hiveY);
+        }
+        hiveKnown = true;
+        hiveKnownBase = hiveBase;
+        hiveSeenAt = now;
+    }
+
+    private String shootOnMoveText() {
+        if (!SHOOT_ON_THE_MOVE) return "off";
+        double now = System.nanoTime() / 1e9;
+        double speed = Math.hypot(velX, velY);
+        if (!hiveKnown || now - hiveSeenAt > HIVE_MEMORY_SEC) return String.format(Locale.US, "no HIVE distance yet | moving %.0f in/s", speed);
+        double dist = Math.hypot(hiveX - robotX, hiveY - robotY);
+        String s = String.format(Locale.US, "HIVE %.0f in | moving %.0f in/s", dist, speed);
+        if (leading) {
+            boolean ready = locked && (targetRpm <= 0 || flyEncoderDead || Math.abs(targetRpm - flyRpm) < READY_RPM_TOLERANCE) && isOuttakeOn;
+            s += String.format(Locale.US, " | lead %+.1f deg, shot %.0f in, %.0f RPM%s", leadDeg, shotDistIn, targetRpm, ready ? "  << SHOOT" : "");
+        }
+        return s;
     }
 
     private static double norm(double deg) {
@@ -413,13 +576,18 @@ public class BioWillBuzzBlue extends OpMode {
         hiveSeen = true;
         hiveErrorDeg = best[0];
         hiveDistanceIn = best[1];
+        hiveFwdIn = best[5];
+        hiveLeftIn = best[6];
+        hiveBase = (int) best[4];
         hiveFrameAgeMs = result.getCaptureLatency() + result.getTargetingLatency() + result.getStaleness();
+        updateHiveSpot();
         hiveText = String.format(Locale.US, "BLUE HIVE tags %d-%d%s %+.1f deg%s", (int) best[4], (int) best[4] + 3,
                 best[3] > 0 ? " (UP cell)" : "", best[0],
                 best[1] > 0 ? String.format(Locale.US, ", %.0f in away", best[1]) : "");
     }
 
-    /** One 4-tag cluster: {errorDeg (+ = right, flat on the floor), distanceIn (-1 = unknown), heightIn (NaN = unknown), up, base}. */
+    /** One 4-tag cluster: {errorDeg (+ = right, flat on the floor), distanceIn (-1 = unknown), heightIn (NaN = unknown), up, base,
+     *  forward in, left in (flat on the floor, from the lens; NaN = unknown)}. */
     private double[] cluster(int base, List<LLResultTypes.FiducialResult> all) {
         List<double[]> pts = new ArrayList<>();
         List<Double> offs = new ArrayList<>();
@@ -438,7 +606,7 @@ public class BioWillBuzzBlue extends OpMode {
             offs.add(TAG_OFFSETS_IN[id - base]);
         }
         if (n == 0) return null;
-        if (pts.isEmpty()) return new double[]{txSum / n, -1, Double.NaN, 0, base};   // angle only
+        if (pts.isEmpty()) return new double[]{txSum / n, -1, Double.NaN, 0, base, Double.NaN, Double.NaN};   // angle only
 
         // centre of the whole cluster, so the aim doesn't shift when only some tags show
         double[] c;
@@ -461,7 +629,7 @@ public class BioWillBuzzBlue extends OpMode {
         double left = -c[0];
         double up   = -c[1] * Math.cos(pitch) + c[2] * Math.sin(pitch);
         double dist = Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
-        return new double[]{-Math.toDegrees(Math.atan2(left, fwd)), dist, CAMERA_HEIGHT_IN + up, 0, base};
+        return new double[]{-Math.toDegrees(Math.atan2(left, fwd)), dist, CAMERA_HEIGHT_IN + up, 0, base, fwd, left};
     }
 
     // ======================= FLYWHEEL SPEED CONTROL =======================
@@ -493,9 +661,9 @@ public class BioWillBuzzBlue extends OpMode {
         } else if (SHOOT_RPM <= 0 || flyEncoderDead) {
             flyPower = Math.min(1.0, OUTTAKE_POWER * batteryScale());   // no speed control: 65% at 12 V
         } else {
-            double targetTps = SHOOT_RPM / 60.0 * TICKS_PER_REV;
+            double targetTps = targetRpm / 60.0 * TICKS_PER_REV;      // SHOOT_RPM, or SHOT_TABLE's while aiming on the move
             double error = targetTps - tps;
-            boolean near = Math.abs(SHOOT_RPM - flyRpm) < READY_RPM_TOLERANCE;
+            boolean near = Math.abs(targetRpm - flyRpm) < READY_RPM_TOLERANCE;
             if (near) flyNearSince = now;
             boolean justKnocked = !near && (now - flyNearSince) < FLY_I_WAIT_SEC;   // a Pollen just hit
             boolean pinned = (flySatHigh && error > 0) || (flySatLow && error < 0);
@@ -603,8 +771,8 @@ public class BioWillBuzzBlue extends OpMode {
         if (flyPower == 0 && !isOuttakeOn) return "OFF (R1 to start)";
         if (flyEncoderDead) return String.format(Locale.US, "%.0f%% POWER - outtake encoder reads 0, check its cable (%.0f RPM)", OUTTAKE_POWER * 100, flyRpm);
         if (SHOOT_RPM <= 0) return String.format(Locale.US, "%.0f%% POWER (sending %.2f), no speed control | %.0f RPM", OUTTAKE_POWER * 100, flyPower, flyRpm);
-        return String.format(Locale.US, "%.0f / %.0f RPM %s | power %.2f", flyRpm, SHOOT_RPM,
-                Math.abs(SHOOT_RPM - flyRpm) < READY_RPM_TOLERANCE ? "AT SPEED" : (flySatHigh ? "catching up (full power)" : "..."), flyPower);
+        return String.format(Locale.US, "%.0f / %.0f RPM %s | power %.2f", flyRpm, targetRpm,
+                Math.abs(targetRpm - flyRpm) < READY_RPM_TOLERANCE ? "AT SPEED" : (flySatHigh ? "catching up (full power)" : "..."), flyPower);
     }
 
     // ======================= HELPERS =======================
