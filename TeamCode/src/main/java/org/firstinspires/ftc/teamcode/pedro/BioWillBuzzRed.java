@@ -34,7 +34,7 @@ import java.util.Locale;
  *   Left stick        : drive / strafe        Right stick L/R : turn
  *   HOLD Cross        : aim the ROBOT at the RED HIVE
  *   R2 / L2           : Flower ramp DOWN / UP
- *   HOLD Square       : intake IN             HOLD Circle     : intake OUT  (Gecko stage at 50%)
+ *   HOLD Square       : intake IN             HOLD Circle     : intake OUT
  *   R1                : flywheel ON           D-pad DOWN      : flywheel OFF
  *   D-pad UP          : stopper OPEN / CLOSED (lights GREEN = open, RED = closed)
  *
@@ -57,9 +57,9 @@ import java.util.Locale;
  * Positions are measured from the HIVE, not from the field corner: the tags ride on the HIVE, which tips.
  * CRT_ON = false = like before (the HIVE is only remembered for HIVE_MEMORY_SEC).
  *
- * TRANSFER (Dec 15): "intake" (intake + the first 2 stages) runs at full speed; "intake2" (the last stages with the
- * 2 Gecko wheels that feed the flywheel) runs at GECKO_POWER (50%) all the time, so the Pollen reach the flywheel
- * further apart and it has more time to get back to speed between them. TO TEST - 1.0 puts it back.
+ * TRANSFER: both motors at full speed, BRAKE when you let go (Dec 16 - the 50% Gecko stage and the coast stop were
+ * tried and taken back out). Found on the robot: "intake2" = intake + the first 2 stages, "intake" = the last stages
+ * with the 2 Gecko wheels. GECKO_POWER sets the Gecko stage's speed if you want to try slowing it again.
  *
  * EXPANSION HUB MOTORS: "intake" + "intake2" (the 2 transfer motors) and "outtake" + "outtake2" (the 2 flywheel
  * motors). No turret. All 4 names must be in the robot config, spelled exactly like this.
@@ -109,10 +109,12 @@ public class BioWillBuzzRed extends OpMode {
     static final double RGB_GREEN = 0.489;
 
     // ======================= TRANSFER (Square in, Circle out) =======================
-    static final double INTAKE_POWER = 1.0;   // "intake": intake + first 2 stages - full speed
-    static final double GECKO_POWER  = 0.5;   // "intake2": last stages + the 2 Gecko wheels - 50% (Dec 15). TO TEST: 1.0 = old speed
-    // Dec 16: FLOAT = let go of Square/Circle and the transfer coasts to a stop (no hard brake). BRAKE = the old hard stop.
-    static final DcMotor.ZeroPowerBehavior TRANSFER_STOP = DcMotor.ZeroPowerBehavior.FLOAT;
+    // Dec 16: tested on the robot - "intake2" is the motor on the intake + first 2 stages, and "intake" is the one on
+    // the last stages with the 2 Gecko wheels (the other way around from what we thought), so the powers are swapped.
+    static final double INTAKE_POWER = 1.0;   // "intake2": intake + first 2 stages - full speed
+    static final double GECKO_POWER  = 1.0;   // "intake": last stages + the 2 Gecko wheels - full speed (Dec 16; 0.5 was tried Dec 15)
+    // BRAKE = let go of Square/Circle and the transfer stops hard, holding the Pollen (back on Dec 16). FLOAT = coasts.
+    static final DcMotor.ZeroPowerBehavior TRANSFER_STOP = DcMotor.ZeroPowerBehavior.BRAKE;
 
     // ======================= FLYWHEEL (R1 on, D-pad DOWN off) =======================
     // TO MEASURE. This is the MOTOR's RPM (the encoder is on the motor), so the chain ratio doesn't matter here.
@@ -360,13 +362,13 @@ public class BioWillBuzzRed extends OpMode {
 
         drivetrain.drive(new DrivePowers(forward, strafe, turn), true);
 
-        // ---- Intake (gamepad1: Square in, Circle out) - the Gecko stage ("intake2") at GECKO_POWER ----
+        // ---- Intake (gamepad1: Square in, Circle out) - the Gecko stage ("intake") at GECKO_POWER ----
         if (gamepad1.square) {
-            intake.setPower(INTAKE_POWER);
-            intake2.setPower(GECKO_POWER);
+            intake.setPower(GECKO_POWER);      // "intake" = the Gecko stage (Dec 16)
+            intake2.setPower(INTAKE_POWER);    // "intake2" = intake + first 2 stages
         } else if (gamepad1.circle) {
-            intake.setPower(-INTAKE_POWER);
-            intake2.setPower(-GECKO_POWER);
+            intake.setPower(-GECKO_POWER);
+            intake2.setPower(-INTAKE_POWER);
         } else {
             intake.setPower(0.0);
             intake2.setPower(0.0);
